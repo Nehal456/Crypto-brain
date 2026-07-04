@@ -1,0 +1,159 @@
+constitution_version: "1.0.0"
+
+system:
+  name: "Crypto Brain"
+  owner_controlled: true
+  mobile_first: true
+
+trading:
+  withdrawals_allowed: false
+
+  live_trading:
+    enabled_by_default: false
+    owner_activation_required: true
+
+  autonomous_trading:
+    enabled_by_default: false
+
+position_protection:
+  upside:
+    fixed_profit_ceiling: false
+    let_winners_run: true
+
+  peak_tracking:
+    enabled: true
+    update_on_new_high: true
+
+  peak_watch:
+    enabled: true
+
+    first_lower_tick_means_exit: false
+    first_lower_tick_action: "ENTER_PEAK_WATCH"
+
+    reversal_confirmation_required: true
+
+  intelligent_peak_reversal_exit:
+    enabled: true
+    action: "EXIT_POSITION"
+
+  hard_trailing_exit:
+    enabled: true
+    default_percent: 1.0
+    maximum_percent: 1.0
+
+    widening_allowed: false
+    tightening_allowed: true
+
+    ai_override_allowed: false
+    guardian_override_allowed: false
+
+  guardian_pre_crash_escape:
+    enabled: true
+    action: "EXIT_POSITION"
+
+exit_coordination:
+  first_valid_exit_wins: true
+
+  position_states:
+    - "OPEN"
+    - "EXIT_SIGNALLED"
+    - "EXIT_PENDING"
+    - "PARTIALLY_FILLED"
+    - "CLOSED"
+
+  duplicate_exit_orders_allowed: false
+
+risk:
+  unknown_market_state:
+    action: "PAUSE_AND_PROTECT"
+
+  stale_price_data:
+    action: "PAUSE_AND_PROTECT"
+
+  exchange_disconnect:
+    action: "PAUSE_AND_PROTECT"
+
+  risk_engine_bypass:
+    allowed: false
+
+guardian:
+  enabled: true
+
+  shadow_review:
+    enabled: true
+
+  predictive_exit:
+    enabled: true
+
+  source_lineage:
+    enabled: true
+
+system_brain:
+  enabled: true
+
+self_healing:
+  enabled: true
+
+  automatic_restart:
+    allowed: true
+
+  circuit_breaker:
+    enabled: true
+
+  quarantine:
+    enabled: true
+
+  destructive_repairs:
+    allowed: false
+
+self_update:
+  enabled: true
+
+  direct_production_update:
+    allowed: false
+
+  testing_required: true
+  replay_required: true
+  sandbox_required: true
+  canary_required: true
+  rollback_required: true
+
+  owner_approval_for_live_promotion:
+    required: true
+
+security:
+  least_privilege: true
+
+  service_identity:
+    enabled: true
+
+  telegram_owner_only:
+    enabled: true
+
+  shell_access_from_telegram:
+    allowed: false
+
+  audit_logging:
+    required: true
+
+  tamper_evident_ledger:
+    enabled: true
+
+ai:
+  direct_exchange_access:
+    allowed: false
+
+  direct_order_execution:
+    allowed: false
+
+  self_modify_constitution:
+    allowed: false
+
+  self_promote_model:
+    allowed: false
+
+failure_policy:
+  fail_open:
+    allowed: false
+
+  default_action: "PAUSE_AND_PROTECT"
