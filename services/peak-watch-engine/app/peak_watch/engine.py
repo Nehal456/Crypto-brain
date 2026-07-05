@@ -10,6 +10,7 @@ from shared.domain.enums import (
     ProtectionState,
     SignalPriority,
 )
+from shared.domain.market import PriceTick
 from shared.domain.position import Position
 from shared.domain.signals import ExitSignal
 
@@ -18,19 +19,19 @@ from shared.domain.signals import ExitSignal
 class ReversalEvidence:
     drawdown_percent: Decimal
     consecutive_lower_moves: int
-    downward_velocity: Decimal
-    downward_acceleration: Decimal
+    downward_velocity_per_second: Decimal
+    downward_acceleration_per_second: Decimal
     reversal_score: Decimal
 
 
 class PeakWatchEngine:
-    """Track independent position peaks and price reversal evidence."""
+    """Detect time-aware price reversal evidence per position."""
 
     REVERSAL_EXIT_THRESHOLD = Decimal("0.80")
 
-    DRAWDOWN_WEIGHT = Decimal("0.35")
-    LOWER_MOVES_WEIGHT = Decimal("0.25")
-    VELOCITY_WEIGHT = Decimal("0.25")
+    DRAWDOWN_WEIGHT = Decimal("0.30")
+    LOWER_MOVES_WEIGHT = Decimal("0.20")
+    VELOCITY_WEIGHT = Decimal("0.35")
     ACCELERATION_WEIGHT = Decimal("0.15")
 
     DRAWDOWN_FULL_SCORE_AT = Decimal("0.50")
@@ -49,28 +50,37 @@ class PeakWatchEngine:
 
         self._history_size = history_size
 
-        self._price_histories: dict[
+        self._tick_histories: dict[
             str,
-            deque[Decimal],
+            deque[PriceTick],
         ] = {}
 
-    def process_price(
+    def process_tick(
         self,
         position: Position,
-        price: Decimal,
+        tick: PriceTick,
     ) -> ExitSignal | None:
         if position.state is not PositionState.OPEN:
             return None
 
-        position.update_price(price)
+        if tick.symbol != position.symbol:
+            raise ValueError(
+                "Price tick symbol does not match position symbol."
+            )
 
-        price_history = self._get_price_history(
+        tick_history = self._get_tick_history(
             position.position_id
         )
 
-        price_history.append(price)
+        self._validate_tick_order(
+            tick_history,
+            tick,
+        )
 
-        if price <= position.hard_trailing_exit_price:
+        position.update_price(tick.price)
+        tick_history.append(tick)
+
+        if tick.price <= position.hard_trailing_exit_price:
             position.protection_state = ProtectionState.HARD_EXIT
 
             return self._create_exit_signal(
@@ -78,6 +88,7 @@ class PeakWatchEngine:
                 reason=ExitReason.HARD_TRAILING_STOP,
                 priority=SignalPriority.CRITICAL,
                 confidence=Decimal("1"),
+                timestamp=tick.timestamp,
             )
 
         if (
@@ -105,13 +116,14 @@ class PeakWatchEngine:
             reason=ExitReason.INTELLIGENT_PEAK_REVERSAL,
             priority=SignalPriority.HIGH,
             confidence=evidence.reversal_score,
+            timestamp=tick.timestamp,
         )
 
     def calculate_reversal_evidence(
         self,
         position: Position,
     ) -> ReversalEvidence:
-        price_history = self._get_price_history(
+        ticks = self._get_tick_history(
             position.position_id
         )
 
@@ -119,19 +131,19 @@ class PeakWatchEngine:
 
         consecutive_lower_moves = (
             self._count_consecutive_lower_moves(
-                price_history
+                ticks
             )
         )
 
-        downward_velocity = (
-            self._calculate_downward_velocity(
-                price_history
+        velocity = (
+            self._calculate_downward_velocity_per_second(
+                ticks
             )
         )
 
-        downward_acceleration = (
-            self._calculate_downward_acceleration(
-                price_history
+        acceleration = (
+            self._calculate_downward_acceleration_per_second(
+                ticks
             )
         )
 
@@ -146,12 +158,12 @@ class PeakWatchEngine:
         )
 
         velocity_score = self._normalize(
-            downward_velocity,
+            velocity,
             self.VELOCITY_FULL_SCORE_AT,
         )
 
         acceleration_score = self._normalize(
-            downward_acceleration,
+            acceleration,
             self.ACCELERATION_FULL_SCORE_AT,
         )
 
@@ -165,8 +177,8 @@ class PeakWatchEngine:
         return ReversalEvidence(
             drawdown_percent=drawdown_percent,
             consecutive_lower_moves=consecutive_lower_moves,
-            downward_velocity=downward_velocity,
-            downward_acceleration=downward_acceleration,
+            downward_velocity_per_second=velocity,
+            downward_acceleration_per_second=acceleration,
             reversal_score=reversal_score,
         )
 
@@ -174,41 +186,55 @@ class PeakWatchEngine:
         self,
         position_id: str,
     ) -> None:
-        self._price_histories.pop(
+        self._tick_histories.pop(
             position_id,
             None,
         )
 
-    def _get_price_history(
+    def _get_tick_history(
         self,
         position_id: str,
-    ) -> deque[Decimal]:
-        if position_id not in self._price_histories:
-            self._price_histories[position_id] = deque(
+    ) -> deque[PriceTick]:
+        if position_id not in self._tick_histories:
+            self._tick_histories[position_id] = deque(
                 maxlen=self._history_size
             )
 
-        return self._price_histories[position_id]
+        return self._tick_histories[position_id]
+
+    @staticmethod
+    def _validate_tick_order(
+        ticks: deque[PriceTick],
+        tick: PriceTick,
+    ) -> None:
+        if not ticks:
+            return
+
+        if tick.timestamp <= ticks[-1].timestamp:
+            raise ValueError(
+                "Price ticks must arrive in strictly increasing "
+                "timestamp order."
+            )
 
     @staticmethod
     def _count_consecutive_lower_moves(
-        prices: deque[Decimal],
+        ticks: deque[PriceTick],
     ) -> int:
-        price_list = list(prices)
+        tick_list = list(ticks)
 
-        if len(price_list) < 2:
+        if len(tick_list) < 2:
             return 0
 
         count = 0
 
         for index in range(
-            len(price_list) - 1,
+            len(tick_list) - 1,
             0,
             -1,
         ):
             if (
-                price_list[index]
-                < price_list[index - 1]
+                tick_list[index].price
+                < tick_list[index - 1].price
             ):
                 count += 1
                 continue
@@ -218,67 +244,70 @@ class PeakWatchEngine:
         return count
 
     @staticmethod
-    def _calculate_downward_velocity(
-        prices: deque[Decimal],
+    def _drop_rate_per_second(
+        first: PriceTick,
+        second: PriceTick,
     ) -> Decimal:
-        price_list = list(prices)
-
-        if len(price_list) < 2:
+        if second.price >= first.price:
             return Decimal("0")
 
-        previous_price = price_list[-2]
-        current_price = price_list[-1]
+        elapsed_seconds = Decimal(
+            str(
+                (
+                    second.timestamp
+                    - first.timestamp
+                ).total_seconds()
+            )
+        )
 
-        if current_price >= previous_price:
+        if elapsed_seconds <= Decimal("0"):
             return Decimal("0")
 
-        return (
-            (previous_price - current_price)
-            / previous_price
+        drop_percent = (
+            (first.price - second.price)
+            / first.price
             * Decimal("100")
         )
 
-    def _calculate_downward_acceleration(
+        return drop_percent / elapsed_seconds
+
+    def _calculate_downward_velocity_per_second(
         self,
-        prices: deque[Decimal],
+        ticks: deque[PriceTick],
     ) -> Decimal:
-        price_list = list(prices)
+        tick_list = list(ticks)
 
-        if len(price_list) < 3:
+        if len(tick_list) < 2:
             return Decimal("0")
 
-        first = price_list[-3]
-        second = price_list[-2]
-        third = price_list[-1]
-
-        first_drop = self._downward_move_percent(
-            first,
-            second,
+        return self._drop_rate_per_second(
+            tick_list[-2],
+            tick_list[-1],
         )
 
-        second_drop = self._downward_move_percent(
-            second,
-            third,
-        )
-
-        if second_drop <= first_drop:
-            return Decimal("0")
-
-        return second_drop - first_drop
-
-    @staticmethod
-    def _downward_move_percent(
-        previous_price: Decimal,
-        current_price: Decimal,
+    def _calculate_downward_acceleration_per_second(
+        self,
+        ticks: deque[PriceTick],
     ) -> Decimal:
-        if current_price >= previous_price:
+        tick_list = list(ticks)
+
+        if len(tick_list) < 3:
             return Decimal("0")
 
-        return (
-            (previous_price - current_price)
-            / previous_price
-            * Decimal("100")
+        first_rate = self._drop_rate_per_second(
+            tick_list[-3],
+            tick_list[-2],
         )
+
+        second_rate = self._drop_rate_per_second(
+            tick_list[-2],
+            tick_list[-1],
+        )
+
+        if second_rate <= first_rate:
+            return Decimal("0")
+
+        return second_rate - first_rate
 
     @staticmethod
     def _normalize(
@@ -299,6 +328,7 @@ class PeakWatchEngine:
         reason: ExitReason,
         priority: SignalPriority,
         confidence: Decimal,
+        timestamp: datetime,
     ) -> ExitSignal:
         position.state = PositionState.EXIT_SIGNALLED
 
@@ -310,5 +340,5 @@ class PeakWatchEngine:
             trigger_price=position.current_price,
             priority=priority,
             confidence=confidence,
-            timestamp=datetime.now(timezone.utc),
+            timestamp=timestamp,
         )
