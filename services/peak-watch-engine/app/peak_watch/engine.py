@@ -59,6 +59,7 @@ class PeakWatchEngine:
         self,
         position: Position,
         tick: PriceTick,
+        allow_intelligent_exit: bool = True,
     ) -> ExitSignal | None:
         if position.state is not PositionState.OPEN:
             return None
@@ -105,6 +106,9 @@ class PeakWatchEngine:
             evidence.reversal_score
             < self.REVERSAL_EXIT_THRESHOLD
         ):
+            return None
+
+        if not allow_intelligent_exit:
             return None
 
         position.protection_state = (

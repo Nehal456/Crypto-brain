@@ -473,3 +473,54 @@ def test_history_size_below_three_is_rejected() -> None:
         PeakWatchEngine(
             history_size=2
         )
+
+
+def test_evidence_only_mode_does_not_claim_intelligent_exit_authority() -> None:
+    engine = PeakWatchEngine()
+    position = create_position(
+        position_id="evidence-only-position"
+    )
+
+    observations = (
+        ("130", 0),
+        ("129.90", 100),
+        ("129.60", 200),
+        ("129.00", 300),
+    )
+
+    signals = []
+
+    for price, milliseconds in observations:
+        signal = engine.process_tick(
+            position,
+            create_tick(
+                price,
+                milliseconds,
+            ),
+            allow_intelligent_exit=False,
+        )
+
+        signals.append(signal)
+
+    evidence = (
+        engine.calculate_reversal_evidence(
+            position
+        )
+    )
+
+    assert (
+        evidence.reversal_score
+        >= engine.REVERSAL_EXIT_THRESHOLD
+    )
+
+    assert all(
+        signal is None
+        for signal in signals
+    )
+
+    assert position.state is PositionState.OPEN
+
+    assert (
+        position.protection_state
+        is ProtectionState.PEAK_WATCH
+    )
