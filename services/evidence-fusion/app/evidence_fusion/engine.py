@@ -6,6 +6,7 @@ from shared.domain.evidence import (
     EvidenceBundle,
     EvidenceSource,
 )
+from shared.intelligence.snapshot import IntelligenceSnapshot
 
 
 class EvidenceFusionEngine:
@@ -13,8 +14,7 @@ class EvidenceFusionEngine:
     Combines intelligence evidence into a normalized bundle.
 
     This engine DOES NOT make exit decisions.
-    It only validates and packages evidence from multiple
-    intelligence engines.
+    It only validates and packages evidence.
     """
 
     DEFAULT_PEAK_WEIGHT = Decimal("0.45")
@@ -53,6 +53,50 @@ class EvidenceFusionEngine:
             "regime_weight",
         )
 
+        return self._build_bundle(
+            peak_watch_score,
+            microstructure_score,
+            market_regime_confidence,
+            regime_weight,
+        )
+
+    def combine_snapshot(
+        self,
+        snapshot: IntelligenceSnapshot,
+    ) -> EvidenceBundle:
+        """
+        Build an EvidenceBundle from an IntelligenceSnapshot.
+
+        Missing assessments are treated as zero-score evidence.
+        """
+
+        peak = self._extract_score(
+            snapshot.peak_watch
+        )
+
+        micro = self._extract_score(
+            snapshot.microstructure
+        )
+
+        regime = self._extract_score(
+            snapshot.market_regime
+        )
+
+        return self._build_bundle(
+            peak,
+            micro,
+            regime,
+            self.DEFAULT_REGIME_WEIGHT,
+        )
+
+    def _build_bundle(
+        self,
+        peak_watch_score: Decimal,
+        microstructure_score: Decimal,
+        market_regime_confidence: Decimal,
+        regime_weight: Decimal,
+    ) -> EvidenceBundle:
+
         sources = (
             EvidenceSource(
                 name="peak_watch",
@@ -79,6 +123,30 @@ class EvidenceFusionEngine:
         )
 
     @staticmethod
+    def _extract_score(
+        assessment,
+    ) -> Decimal:
+        if assessment is None:
+            return Decimal("0")
+
+        for attribute in (
+            "score",
+            "confidence",
+            "danger_score",
+            "reversal_score",
+            "whale_score",
+        ):
+            if hasattr(assessment, attribute):
+                return Decimal(
+                    getattr(
+                        assessment,
+                        attribute,
+                    )
+                )
+
+        return Decimal("0")
+
+    @staticmethod
     def _validate_score(
         value: Decimal,
         field_name: str,
@@ -87,5 +155,3 @@ class EvidenceFusionEngine:
             raise ValueError(
                 f"{field_name} must be between 0 and 1."
             )
-
-            

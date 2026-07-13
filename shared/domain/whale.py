@@ -14,19 +14,39 @@ class WhaleDirection(Enum):
 @dataclass(frozen=True)
 class WhaleAssessment:
     """
-    Immutable assessment produced by the Whale Intelligence Engine.
+    Immutable Whale Intelligence assessment.
     """
 
     symbol: str
+
+    buy_volume: Decimal
+    sell_volume: Decimal
+
+    exchange_inflow: Decimal
+    exchange_outflow: Decimal
+
     whale_score: Decimal
     confidence: Decimal
+
     direction: WhaleDirection
 
     def __post_init__(self) -> None:
+
         if not self.symbol.strip():
             raise ValueError(
                 "symbol must not be empty."
             )
+
+        for name, value in (
+            ("buy_volume", self.buy_volume),
+            ("sell_volume", self.sell_volume),
+            ("exchange_inflow", self.exchange_inflow),
+            ("exchange_outflow", self.exchange_outflow),
+        ):
+            if value < Decimal("0"):
+                raise ValueError(
+                    f"{name} cannot be negative."
+                )
 
         for name, value in (
             ("whale_score", self.whale_score),
