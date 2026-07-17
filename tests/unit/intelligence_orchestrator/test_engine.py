@@ -19,6 +19,7 @@ def test_collect_multiple_assessments():
         whale=object(),
         funding=object(),
         liquidity=object(),
+        onchain=object(),
     )
 
     assert snapshot.available_engines() == (
@@ -26,4 +27,5 @@ def test_collect_multiple_assessments():
         "whale",
         "funding",
         "liquidity",
+        "onchain",
     )

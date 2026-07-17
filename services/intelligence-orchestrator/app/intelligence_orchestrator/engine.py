@@ -14,6 +14,7 @@ class IntelligenceOrchestrator:
         whale=None,
         funding=None,
         liquidity=None,
+        onchain=None,
     ) -> IntelligenceSnapshot:
 
         return IntelligenceSnapshot(
@@ -23,4 +24,5 @@ class IntelligenceOrchestrator:
             whale=whale,
             funding=funding,
             liquidity=liquidity,
+            onchain=onchain,
         )
