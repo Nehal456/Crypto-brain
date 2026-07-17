@@ -1,35 +1,36 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
 
 
 @dataclass(frozen=True)
 class IntelligenceSnapshot:
-    """
-    Immutable snapshot of every intelligence engine.
-
-    Every engine contributes one immutable assessment.
-    """
-
-    peak_watch: Any | None = None
-    microstructure: Any | None = None
-    market_regime: Any | None = None
-    whale: Any | None = None
+    peak_watch: object | None = None
+    microstructure: object | None = None
+    market_regime: object | None = None
+    whale: object | None = None
+    funding: object | None = None
+    liquidity: object | None = None
 
     def available_engines(self) -> tuple[str, ...]:
-        available = []
+        engines: list[str] = []
 
         if self.peak_watch is not None:
-            available.append("peak_watch")
+            engines.append("peak_watch")
 
         if self.microstructure is not None:
-            available.append("microstructure")
+            engines.append("microstructure")
 
         if self.market_regime is not None:
-            available.append("market_regime")
+            engines.append("market_regime")
 
         if self.whale is not None:
-            available.append("whale")
+            engines.append("whale")
 
-        return tuple(available)
+        if self.funding is not None:
+            engines.append("funding")
+
+        if self.liquidity is not None:
+            engines.append("liquidity")
+
+        return tuple(engines)

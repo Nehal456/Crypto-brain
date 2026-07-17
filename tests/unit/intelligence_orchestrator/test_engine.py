@@ -1,4 +1,6 @@
-from intelligence_orchestrator.engine import IntelligenceOrchestrator
+from intelligence_orchestrator.engine import (
+    IntelligenceOrchestrator,
+)
 
 
 def test_collect_empty_snapshot():
@@ -15,9 +17,13 @@ def test_collect_multiple_assessments():
     snapshot = orchestrator.collect(
         peak_watch=object(),
         whale=object(),
+        funding=object(),
+        liquidity=object(),
     )
 
     assert snapshot.available_engines() == (
         "peak_watch",
         "whale",
+        "funding",
+        "liquidity",
     )

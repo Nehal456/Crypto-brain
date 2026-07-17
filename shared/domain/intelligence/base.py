@@ -8,6 +8,10 @@ from dataclasses import dataclass
 class IntelligenceAssessment(ABC):
     """
     Base class for all immutable intelligence assessments.
+
+    Every assessment must identify the market symbol it
+    describes. Concrete assessment types extend this class
+    with engine-specific fields.
     """
 
     symbol: str
