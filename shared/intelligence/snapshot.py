@@ -12,6 +12,7 @@ class IntelligenceSnapshot:
     funding: object | None = None
     liquidity: object | None = None
     onchain: object | None = None
+    news: object | None = None
 
     def available_engines(self) -> tuple[str, ...]:
         engines: list[str] = []
@@ -36,5 +37,8 @@ class IntelligenceSnapshot:
 
         if self.onchain is not None:
             engines.append("onchain")
+
+        if self.news is not None:
+            engines.append("news")
 
         return tuple(engines)

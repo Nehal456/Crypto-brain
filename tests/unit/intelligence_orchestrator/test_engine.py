@@ -20,6 +20,7 @@ def test_collect_multiple_assessments():
         funding=object(),
         liquidity=object(),
         onchain=object(),
+        news=object(),
     )
 
     assert snapshot.available_engines() == (
@@ -28,4 +29,5 @@ def test_collect_multiple_assessments():
         "funding",
         "liquidity",
         "onchain",
+        "news",
     )
