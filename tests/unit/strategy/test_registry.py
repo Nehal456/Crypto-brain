@@ -1,5 +1,7 @@
+from decimal import Decimal
+
+from shared.domain.strategy import StrategyAdjustment
 from shared.strategy.implementations.hold import HoldStrategy
-from shared.strategy.models import StrategyRecommendation
 from shared.strategy.registry import StrategyRegistry
 
 
@@ -21,12 +23,18 @@ def test_get_strategy() -> None:
     assert registry.get("hold") is strategy
 
 
-def test_hold_strategy_returns_recommendation() -> None:
+def test_hold_strategy_returns_adjustment() -> None:
     strategy = HoldStrategy()
 
-    recommendation = strategy.evaluate(None)
+    adjustment = strategy.evaluate(None)
 
-    assert isinstance(recommendation, StrategyRecommendation)
-    assert recommendation.strategy == "hold"
-    assert recommendation.action == "HOLD"
-    assert recommendation.confidence == 1.0
+    assert isinstance(
+        adjustment,
+        StrategyAdjustment,
+    )
+
+    assert adjustment.strategy_name == "hold"
+
+    assert adjustment.confidence_delta == Decimal("0")
+
+    assert adjustment.action_override is None

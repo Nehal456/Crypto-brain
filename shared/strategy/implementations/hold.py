@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from decimal import Decimal
+
+from shared.domain.strategy import StrategyAdjustment
 from shared.strategy.base import Strategy
-from shared.strategy.models import StrategyRecommendation
 
 
 class HoldStrategy(Strategy):
@@ -10,11 +12,14 @@ class HoldStrategy(Strategy):
     def name(self) -> str:
         return "hold"
 
-    def evaluate(self, intelligence) -> StrategyRecommendation:
-        return StrategyRecommendation(
-            strategy=self.name,
-            action="HOLD",
-            confidence=1.0,
-            reason="Default strategy.",
-            metadata={},
+    def evaluate(
+        self,
+        intelligence,
+    ) -> StrategyAdjustment:
+
+        return StrategyAdjustment(
+            strategy_name=self.name,
+            confidence_delta=Decimal("0"),
+            action_override=None,
+            reason="Hold strategy leaves the AI decision unchanged.",
         )

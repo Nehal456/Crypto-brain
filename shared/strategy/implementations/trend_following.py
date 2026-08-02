@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+from decimal import Decimal
+
+from shared.domain.decision import DecisionAction
+from shared.domain.strategy import StrategyAdjustment
 from shared.strategy.base import Strategy
-from shared.strategy.models import StrategyRecommendation
 from shared.strategy.trend import MarketTrend
 
 
@@ -11,28 +14,36 @@ class TrendFollowingStrategy(Strategy):
     def name(self) -> str:
         return "trend_following"
 
-    def evaluate(self, intelligence) -> StrategyRecommendation:
-        trend = getattr(intelligence, "trend", MarketTrend.SIDEWAYS)
+    def evaluate(
+        self,
+        intelligence,
+    ) -> StrategyAdjustment:
 
-        if trend == MarketTrend.BULLISH:
-            return StrategyRecommendation(
-                strategy=self.name,
-                action="BUY",
-                confidence=0.80,
-                reason="Bullish trend detected.",
+        trend = getattr(
+            intelligence,
+            "trend",
+            MarketTrend.SIDEWAYS,
+        )
+
+        if trend is MarketTrend.BULLISH:
+            return StrategyAdjustment(
+                strategy_name=self.name,
+                confidence_delta=Decimal("0.10"),
+                action_override=DecisionAction.BUY,
+                reason="Bullish trend confirmed.",
             )
 
-        if trend == MarketTrend.BEARISH:
-            return StrategyRecommendation(
-                strategy=self.name,
-                action="SELL",
-                confidence=0.80,
-                reason="Bearish trend detected.",
+        if trend is MarketTrend.BEARISH:
+            return StrategyAdjustment(
+                strategy_name=self.name,
+                confidence_delta=Decimal("0.10"),
+                action_override=DecisionAction.SELL,
+                reason="Bearish trend confirmed.",
             )
 
-        return StrategyRecommendation(
-            strategy=self.name,
-            action="HOLD",
-            confidence=0.60,
+        return StrategyAdjustment(
+            strategy_name=self.name,
+            confidence_delta=Decimal("-0.10"),
+            action_override=DecisionAction.HOLD,
             reason="Sideways market.",
         )
